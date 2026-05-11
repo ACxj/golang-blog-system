@@ -170,8 +170,11 @@ func (c *Config) Validate() error {
 	if c.JWT.Secret == "" {
 		return fmt.Errorf("jwt secret is required")
 	}
-	if c.JWT.Secret == "your-secret-key-change-in-production" {
-		fmt.Println("[WARNING] Using default JWT secret. Please change it in production!")
+	if c.Server.Mode == "release" && c.JWT.Secret == "your-secret-key-change-in-production" {
+		return fmt.Errorf("JWT_SECRET must be set in production mode")
+	}
+	if len(c.JWT.Secret) < 32 {
+		return fmt.Errorf("JWT_SECRET must be at least 32 characters long")
 	}
 	return nil
 }

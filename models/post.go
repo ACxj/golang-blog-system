@@ -12,14 +12,14 @@ type Post struct {
 }
 
 type PostResponse struct {
-	ID        uint          `json:"id"`
-	Title     string        `json:"title"`
-	Content   string        `json:"content"`
-	UserID    uint          `json:"user_id"`
-	User      UserResponse  `json:"user,omitempty"`
+	ID        uint              `json:"id"`
+	Title     string            `json:"title"`
+	Content   string            `json:"content"`
+	UserID    uint              `json:"user_id"`
+	User      UserResponse      `json:"user,omitempty"`
 	Comments  []CommentResponse `json:"comments,omitempty"`
-	CreatedAt string        `json:"created_at"`
-	UpdatedAt string        `json:"updated_at"`
+	CreatedAt string            `json:"created_at"`
+	UpdatedAt string            `json:"updated_at"`
 }
 
 func (p *Post) ToResponse() PostResponse {
@@ -31,11 +31,11 @@ func (p *Post) ToResponse() PostResponse {
 		CreatedAt: p.CreatedAt.Format("2006-01-02 15:04:05"),
 		UpdatedAt: p.UpdatedAt.Format("2006-01-02 15:04:05"),
 	}
-	
+
 	if p.User.ID != 0 {
 		response.User = p.User.ToResponse()
 	}
-	
+
 	if len(p.Comments) > 0 {
 		comments := make([]CommentResponse, len(p.Comments))
 		for i, comment := range p.Comments {
@@ -43,6 +43,6 @@ func (p *Post) ToResponse() PostResponse {
 		}
 		response.Comments = comments
 	}
-	
+
 	return response
 }

@@ -5,6 +5,8 @@ import (
 	"blog_system/handlers"
 	"blog_system/logger"
 	"blog_system/middleware"
+	"blog_system/routes"
+	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -37,93 +39,35 @@ func main() {
 	postHandler := handlers.NewPostHandler()
 	commentHandler := handlers.NewCommentHandler()
 
+	// 初始化路由
+	router := routes.NewRouter(userHandler, postHandler, commentHandler)
+
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
 
-	// 禁用 Gin 的默认日志（使用我们自己的）
+	// 禁用 Gin 的默认日志（使用我们自己的日志中间件）
 	r := gin.New()
 	r.Use(gin.Recovery())
-	r.Use(customLogger())
-	r.Use(errorHandler())
+	r.Use(middleware.RequestID())
+	r.Use(middleware.RateLimitMiddleware(middleware.RateLimitConfig{
+		Limit:      100,
+		WindowSecs: 60,
+	}))
+	r.Use(middleware.Logger())
+	r.Use(middleware.UnifiedErrorHandler())
 
-	api := r.Group("/api")
-	{
-		auth := api.Group("/auth")
-		{
-			auth.POST("/register", userHandler.Register)
-			auth.POST("/login", userHandler.Login)
-			auth.GET("/profile", middleware.AuthMiddleware(), userHandler.GetProfile)
-		}
-
-		posts := api.Group("/posts")
-		{
-			posts.GET("", postHandler.GetPosts)
-			posts.GET("/:id", postHandler.GetPost)
-			posts.POST("", middleware.AuthMiddleware(), postHandler.CreatePost)
-			posts.PUT("/:id", middleware.AuthMiddleware(), postHandler.UpdatePost)
-			posts.DELETE("/:id", middleware.AuthMiddleware(), postHandler.DeletePost)
-		}
-
-		api.GET("/comments", commentHandler.GetCommentsByPost)
-		api.POST("/comments", middleware.AuthMiddleware(), commentHandler.CreateComment)
-	}
-
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-			"status": "ok",
-			"time":   time.Now().Format("2006-01-02 15:04:05"),
-		})
-	})
+	// 配置路由
+	router.Setup(r)
 
 	logger.Info("Server starting on :%s", cfg.Server.Port)
-	if err := r.Run(":" + cfg.Server.Port); err != nil {
+	srv := &http.Server{
+		Addr:         ":" + cfg.Server.Port,
+		Handler:      r,
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  120 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil {
 		logger.Fatal("Failed to start server: %v", err)
-	}
-}
-
-// customLogger 自定义 Gin 日志中间件
-func customLogger() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		start := time.Now()
-		path := c.Request.URL.Path
-		raw := c.Request.URL.RawQuery
-
-		c.Next()
-
-		latency := time.Since(start)
-		clientIP := c.ClientIP()
-		method := c.Request.Method
-		statusCode := c.Writer.Status()
-
-		if raw != "" {
-			path = path + "?" + raw
-		}
-
-		// 根据状态码选择日志级别
-		if statusCode >= 500 {
-			logger.Error("[HTTP] %s | %3d | %13v | %15s | %s",
-				method, statusCode, latency, clientIP, path)
-		} else if statusCode >= 400 {
-			logger.Warn("[HTTP] %s | %3d | %13v | %15s | %s",
-				method, statusCode, latency, clientIP, path)
-		} else {
-			logger.Info("[HTTP] %s | %3d | %13v | %15s | %s",
-				method, statusCode, latency, clientIP, path)
-		}
-	}
-}
-
-func errorHandler() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.Next()
-
-		if len(c.Errors) > 0 {
-			err := c.Errors.Last()
-			logger.Error("Request error: %v", err.Error())
-
-			c.JSON(-1, gin.H{
-				"error": err.Error(),
-			})
-		}
 	}
 }

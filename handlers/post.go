@@ -59,9 +59,27 @@ func (h *PostHandler) CreatePost(c *gin.Context) {
 }
 
 func (h *PostHandler) GetPosts(c *gin.Context) {
-	var posts []models.Post
+	page := 1
+	pageSize := 10
 
-	if err := config.DB.Preload("User").Order("created_at desc").Find(&posts).Error; err != nil {
+	if p := c.Query("page"); p != "" {
+		if parsed, err := strconv.Atoi(p); err == nil && parsed > 0 {
+			page = parsed
+		}
+	}
+
+	if ps := c.Query("page_size"); ps != "" {
+		if parsed, err := strconv.Atoi(ps); err == nil && parsed > 0 && parsed <= 100 {
+			pageSize = parsed
+		}
+	}
+
+	var total int64
+	config.DB.Model(&models.Post{}).Count(&total)
+
+	offset := (page - 1) * pageSize
+	var posts []models.Post
+	if err := config.DB.Preload("User").Order("created_at desc").Limit(pageSize).Offset(offset).Find(&posts).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch posts"})
 		return
 	}
@@ -71,8 +89,19 @@ func (h *PostHandler) GetPosts(c *gin.Context) {
 		response[i] = post.ToResponse()
 	}
 
+	totalPages := int(total) / pageSize
+	if int(total)%pageSize != 0 {
+		totalPages++
+	}
+
 	c.JSON(http.StatusOK, gin.H{
 		"posts": response,
+		"pagination": gin.H{
+			"current_page": page,
+			"page_size":    pageSize,
+			"total_items":  total,
+			"total_pages":  totalPages,
+		},
 	})
 }
 
@@ -169,6 +198,11 @@ func (h *PostHandler) DeletePost(c *gin.Context) {
 
 	if post.UserID != user.ID {
 		c.JSON(http.StatusForbidden, gin.H{"error": "You can only delete your own posts"})
+		return
+	}
+
+	if err := config.DB.Where("post_id = ?", postID).Delete(&models.Comment{}).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete post comments"})
 		return
 	}
 

@@ -28,10 +28,10 @@ func (c *Comment) ToResponse() CommentResponse {
 		PostID:    c.PostID,
 		CreatedAt: c.CreatedAt.Format("2006-01-02 15:04:05"),
 	}
-	
+
 	if c.User.ID != 0 {
 		response.User = c.User.ToResponse()
 	}
-	
+
 	return response
 }
