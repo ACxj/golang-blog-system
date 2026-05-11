@@ -32,6 +32,11 @@ func main() {
 	// 初始化数据库
 	config.InitDB()
 
+	// 初始化处理器
+	userHandler := handlers.NewUserHandler()
+	postHandler := handlers.NewPostHandler()
+	commentHandler := handlers.NewCommentHandler()
+
 	// 设置 Gin 模式
 	gin.SetMode(cfg.Server.Mode)
 
@@ -45,22 +50,22 @@ func main() {
 	{
 		auth := api.Group("/auth")
 		{
-			auth.POST("/register", handlers.Register)
-			auth.POST("/login", handlers.Login)
-			auth.GET("/profile", middleware.AuthMiddleware(), handlers.GetProfile)
+			auth.POST("/register", userHandler.Register)
+			auth.POST("/login", userHandler.Login)
+			auth.GET("/profile", middleware.AuthMiddleware(), userHandler.GetProfile)
 		}
 
 		posts := api.Group("/posts")
 		{
-			posts.GET("", handlers.GetPosts)
-			posts.GET("/:id", handlers.GetPost)
-			posts.POST("", middleware.AuthMiddleware(), handlers.CreatePost)
-			posts.PUT("/:id", middleware.AuthMiddleware(), handlers.UpdatePost)
-			posts.DELETE("/:id", middleware.AuthMiddleware(), handlers.DeletePost)
+			posts.GET("", postHandler.GetPosts)
+			posts.GET("/:id", postHandler.GetPost)
+			posts.POST("", middleware.AuthMiddleware(), postHandler.CreatePost)
+			posts.PUT("/:id", middleware.AuthMiddleware(), postHandler.UpdatePost)
+			posts.DELETE("/:id", middleware.AuthMiddleware(), postHandler.DeletePost)
 		}
 
-		api.GET("/comments", handlers.GetCommentsByPost)
-		api.POST("/comments", middleware.AuthMiddleware(), handlers.CreateComment)
+		api.GET("/comments", commentHandler.GetCommentsByPost)
+		api.POST("/comments", middleware.AuthMiddleware(), commentHandler.CreateComment)
 	}
 
 	r.GET("/health", func(c *gin.Context) {

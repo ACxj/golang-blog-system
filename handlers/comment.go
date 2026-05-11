@@ -14,7 +14,13 @@ type CreateCommentInput struct {
 	Content string `json:"content" binding:"required"`
 }
 
-func CreateComment(c *gin.Context) {
+type CommentHandler struct{}
+
+func NewCommentHandler() *CommentHandler {
+	return &CommentHandler{}
+}
+
+func (h *CommentHandler) CreateComment(c *gin.Context) {
 	user, exists := middleware.GetCurrentUser(c)
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
@@ -63,7 +69,7 @@ func CreateComment(c *gin.Context) {
 	})
 }
 
-func GetCommentsByPost(c *gin.Context) {
+func (h *CommentHandler) GetCommentsByPost(c *gin.Context) {
 	postIDStr := c.Query("post_id")
 	if postIDStr == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "post_id is required"})

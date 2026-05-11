@@ -20,7 +20,13 @@ type UpdatePostInput struct {
 	Content string `json:"content" binding:"omitempty"`
 }
 
-func CreatePost(c *gin.Context) {
+type PostHandler struct{}
+
+func NewPostHandler() *PostHandler {
+	return &PostHandler{}
+}
+
+func (h *PostHandler) CreatePost(c *gin.Context) {
 	user, exists := middleware.GetCurrentUser(c)
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
@@ -52,7 +58,7 @@ func CreatePost(c *gin.Context) {
 	})
 }
 
-func GetPosts(c *gin.Context) {
+func (h *PostHandler) GetPosts(c *gin.Context) {
 	var posts []models.Post
 
 	if err := config.DB.Preload("User").Order("created_at desc").Find(&posts).Error; err != nil {
@@ -70,7 +76,7 @@ func GetPosts(c *gin.Context) {
 	})
 }
 
-func GetPost(c *gin.Context) {
+func (h *PostHandler) GetPost(c *gin.Context) {
 	id := c.Param("id")
 	postID, err := strconv.ParseUint(id, 10, 32)
 	if err != nil {
@@ -89,7 +95,7 @@ func GetPost(c *gin.Context) {
 	})
 }
 
-func UpdatePost(c *gin.Context) {
+func (h *PostHandler) UpdatePost(c *gin.Context) {
 	user, exists := middleware.GetCurrentUser(c)
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
@@ -141,7 +147,7 @@ func UpdatePost(c *gin.Context) {
 	})
 }
 
-func DeletePost(c *gin.Context) {
+func (h *PostHandler) DeletePost(c *gin.Context) {
 	user, exists := middleware.GetCurrentUser(c)
 	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
